@@ -1,0 +1,202 @@
+#include <LiquidCrystal.h>
+#include <TimerOne.h>
+#include "RTClib.h"
+#include <SoftwareSerial.h>
+#include <LiquidCrystal.h>
+LiquidCrystal lcd(9, 8, 7, 6, 5, 4);
+
+const int  BUZZER_PIN=2;
+#include "SoftwareSerial.h"
+SoftwareSerial mySerial(10, 11);//rx, tx
+int   msec_cnt;
+int ONE_MSEC=0;
+boolean Tenmec_Flg=0; 
+
+int  TEN_MCNT=0,Temp_Cnt=0;
+boolean TOGGLE_FLG;
+boolean LCD_CLR_FLG=0;
+
+
+int SEC,LCD_CLR_CNT=0;
+
+boolean ONCE_FLG=0,BUZZER_ON_FLG=0;
+
+
+String s;
+bool CRIME_DETECT_FLG=0;
+
+void setup(){    
+      
+  pinMode(13, OUTPUT); 
+  pinMode(BUZZER_PIN, OUTPUT); 
+  
+  Timer1.initialize(1000); // set a timer of length 100000 microseconds (or 0.1 sec - or 10Hz => the led will blink 5 times, 5 cycles of on-and-off, per second)
+  Timer1.attachInterrupt(timerIsr); // attach the service routine here
+
+  Serial.begin(9600);
+  mySerial.begin(9600);
+  lcd.begin(16, 2);
+  lcd.clear();
+
+  delay(1500); 
+  lcd.setCursor(0,0);
+  lcd.print(" CRIME DETECTION   ");
+  lcd.setCursor(0,1);
+  lcd.print("  USING AI      ");  
+  delay(3000); 
+  lcd.clear();
+  lcd.setCursor(0,0);
+  lcd.print("GSM INIT....  ");  delay(1000); 
+     Serial.println("AT\r");     mySerial.println("AT\r");
+    delay(1000); 
+   Serial.println("AT+CMGF=1\r");    mySerial.println("AT+CMGF=1\r"); 
+   delay(2500); 
+   Serial.println("AT+CNMI=2,2,0,0,0\r");   mySerial.println("AT+CNMI=2,2,0,0,0\r"); 
+
+}
+
+ 
+
+void loop(){
+
+    LCD_Indication();
+    READ_FROM_GSM();  READ_FROM_GSM1();
+    GSM_SMS_SEND(); 
+                             
+}
+
+
+ 
+
+
+
+ 
+
+
+void LCD_Indication(void){ 
+
+   if(LCD_CLR_FLG){    lcd.clear();   LCD_CLR_FLG=0;   }
+   if(CRIME_DETECT_FLG){
+
+        if(TOGGLE_FLG){
+             lcd.setCursor(0,0);
+             lcd.print("CRIME ALERT!! ");
+        }else{
+             lcd.clear();
+        }
+
+   }else{
+           lcd.setCursor(0,0);
+           lcd.print("SYSTEM NORMAL");
+   }
+}
+
+
+
+
+/*
+
+void timerIsr()
+{  
+     msec_cnt++;if(msec_cnt>=500){     
+              TOGGLE_FLG=!TOGGLE_FLG; LCD_CLR_CNT++;if(LCD_CLR_CNT>=4){LCD_CLR_FLG=1;  LCD_CLR_CNT=0;}
+             digitalWrite( 13, digitalRead( 13 ) ^ 1 );   
+             if(BUZZER_ON_FLG){SEC++; if(SEC>=20){   SEC=0; BUZZER_ON_FLG=0; ONCE_FLG=0; } }     
+
+             msec_cnt=0;
+    }  
+
+    TEN_MCNT++;if(TEN_MCNT>=10){  
+           Tenmec_Flg=1;   
+          TEN_MCNT=0; 
+    }
+    ONE_MSEC++;if(ONE_MSEC>=1000){ ONE_SEC_ISR();  ONE_MSEC=0;  }
+     if(BUZZER_ON_FLG){
+             digitalWrite(BUZZER_PIN, TOGGLE_FLG); 
+     }else{  
+             digitalWrite(BUZZER_PIN, LOW);
+     }
+
+}
+
+ void ONE_SEC_ISR(void){
+
+  }
+
+  */
+
+
+void READ_FROM_GSM(void){
+    
+    if(Serial.available() > 0)
+    {
+       s = Serial.readString();
+        delay(100);
+      
+       if(s.indexOf("MitronTech") != -1)
+       {   
+         CRIME_DETECT_FLG=1; BUZZER_ON_FLG=1;
+       }               
+    }    
+}
+
+void READ_FROM_GSM1(void){
+    
+    if(mySerial.available() > 0)
+    {
+       s = mySerial.readString();
+        delay(100);
+      
+       if(s.indexOf("MitronTech") != -1)
+       {   
+         CRIME_DETECT_FLG=1; BUZZER_ON_FLG=1;
+       }   
+                 
+    }    
+}
+
+//   AUD_SEC++; if(AUD_SEC>=4){ AUDIO1_FLG=0; AUDIO2_FLG=0; AUDIO3_FLG=0; AUDIO4_FLG=0;   AUD_SEC=0; }
+
+void GSM_SMS_SEND(void){
+ 
+  if(CRIME_DETECT_FLG){
+     if(ONCE_FLG==0){
+            lcd.setCursor(0,0);
+           lcd.print("CRIME ALERT!!");
+           Serial.println("AT+CMGF=1\r"); delay(300); Serial.println("AT+CMGS=\"7204791362\"\r"); delay(300);
+           Serial.println("CRIME DETECTED in CAM-04 CIT-CLG https://maps.app.goo.gl/1KE4yBkWSHjq8a3u9 \r");  delay(300);  Serial.println("\x1A");    delay(4000); 
+            Serial.println("AT+CNMI=2,2,0,0,0\r"); 
+           ONCE_FLG=1; delay(2000);  CRIME_DETECT_FLG=0;
+       }
+   }
+   
+}
+
+
+void timerIsr() {
+    static boolean toneToggle = false;
+msec_cnt++;if(msec_cnt>=500){     
+          TOGGLE_FLG=!TOGGLE_FLG; LCD_CLR_CNT++;if(LCD_CLR_CNT>=4){LCD_CLR_FLG=1;  LCD_CLR_CNT=0;}
+          if(CRIME_DETECT_FLG){ digitalWrite( 13, digitalRead( 13 ) ^ 1 );}else{ digitalWrite( 13, LOW); }   
+          if(BUZZER_ON_FLG){SEC++; if(SEC>=30){   SEC=0; BUZZER_ON_FLG=0; ONCE_FLG=0; } }     
+             msec_cnt=0;
+    }  
+
+ TEN_MCNT++;if(TEN_MCNT>=400){  
+     if(BUZZER_ON_FLG) {
+        if(toneToggle) {
+             tone(BUZZER_PIN, 1800); // Low tone
+        }else{
+             tone(BUZZER_PIN, 2500); // High tone
+        }
+        toneToggle = !toneToggle;
+     }else {
+         noTone(BUZZER_PIN);
+     }
+  
+          TEN_MCNT=0; 
+    }
+}
+
+
+
